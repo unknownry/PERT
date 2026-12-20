@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planification PERT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="dist/types.js"></script>
+</head>
+
+<body>
+    <header class="entete">
+        <p class="surtitre">Ordonnancement · méthode PERT</p>
+        <h1>Planification PERT</h1>
+        <p class="chapeau">Saisissez les tâches, leur durée et les tâches qui doivent être terminées avant.
+            <strong>Calculer</strong> construit les graphes, les dates au plus tôt et au plus tard, les marges et le chemin critique.</p>
+    </header>
+
+    <main>
+        <section class="panneau saisie" aria-labelledby="titre-saisie">
+            <h2 id="titre-saisie">Tâches</h2>
+            <form id="formulaire">
+                <div class="defilement">
+                    <table id="saisie-taches">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nom</th>
+                                <th scope="col">Durée</th>
+                                <th scope="col">Précédents</th>
+                                <th scope="col"><span class="visuellement-cache">Supprimer</span></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="legende">Précédents : noms des tâches séparés par des virgules, vide si aucun.</p>
+                <div class="actions">
+                    <button type="button" id="ajouter" class="bouton secondaire">+ Ajouter une tâche</button>
+                    <button type="submit" class="bouton principal">Calculer</button>
+                    <button type="button" id="test" class="bouton secondaire" title="Remplit le formulaire avec l'exemple de la maison (10 tâches) et calcule">Test 1 : maison</button>
+                    <button type="button" id="test-2" class="bouton secondaire" title="Remplit le formulaire avec l'exemple du film (12 tâches) et calcule">Test 2 : film</button>
+                </div>
+                <p id="erreur" role="alert"></p>
+            </form>
+        </section>
+
+        <section id="resultats" hidden>
+            <p id="redondances" class="note"></p>
+            <figure class="feuille">
+                <div class="papier">
+                    <canvas id="graphe-non-simplifie" width="800" height="400"></canvas>
+                </div>
+                <figcaption class="cartouche">
+                    <span class="cartouche-titre">Graphe non simplifié</span>
+                    <span>Étapes dX / fX par tâche</span>
+                    <span class="cartouche-feuille">Feuille 1/2</span>
+                </figcaption>
+            </figure>
+
+            <figure class="feuille">
+                <div class="papier">
+                    <canvas id="graphe-pert" width="800" height="400"></canvas>
+                </div>
+                <figcaption class="cartouche">
+                    <span class="cartouche-titre">Graphe PERT</span>
+                    <span>Étapes numérotées, début = 1</span>
+                    <span class="cartouche-feuille">Feuille 2/2</span>
+                </figcaption>
+            </figure>
+
+            <dl class="cle">
+                <div><dt><span class="pastille"><i>t</i><i>t*</i><b>n°</b></span></dt><dd>t au plus tôt, t* au plus tard, numéro de l'étape</dd></div>
+                <div><dt><span class="rond-critique"></span></dt><dd>Étape critique (t = t*)</dd></div>
+                <div><dt><span class="trait fictive"></span></dt><dd>Tâche fictive, durée 0</dd></div>
+            </dl>
+
+            <div class="bas">
+                <section class="panneau" aria-labelledby="titre-dates">
+                    <h2 id="titre-dates">Dates et marges</h2>
+                    <div class="defilement">
+                        <table id="table-taches">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Tâche</th>
+                                    <th scope="col">Durée</th>
+                                    <th scope="col" title="Début au plus tôt">T</th>
+                                    <th scope="col" title="Début au plus tard">T*</th>
+                                    <th scope="col" title="Marge libre">ML</th>
+                                    <th scope="col" title="Marge totale">MT</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <p class="legende">En rouge : tâches critiques (MT = 0).</p>
+                </section>
+
+                <section class="panneau chemins" aria-labelledby="titre-chemins">
+                    <h2 id="titre-chemins">Chemins critiques</h2>
+                    <ul id="chemins-critiques"></ul>
+                    <p class="legende">Un retard sur une de ces tâches retarde tout le projet.</p>
+                </section>
+            </div>
+
+            <section class="panneau retard" aria-labelledby="titre-retard">
+                <h2 id="titre-retard">Retard prévisionnel</h2>
+                <p class="legende">Donnez une nouvelle durée à une tâche pour voir l'effet sur les tâches suivantes et sur la fin du projet.
+                    La tâche commence à sa date au plus tôt T.</p>
+                <form id="form-retard" class="ligne-retard">
+                    <label>Tâche
+                        <select id="retard-tache"></select>
+                    </label>
+                    <label>Nouvelle durée
+                        <input id="retard-duree" type="number" min="0" step="any" placeholder="ex : 9" required>
+                    </label>
+                    <button type="submit" class="bouton principal">Calculer le retard</button>
+                </form>
+                <div id="retard-resultat" aria-live="polite"></div>
+            </section>
+        </section>
+    </main>
+</body>
+
+</html>
