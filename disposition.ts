@@ -1,6 +1,6 @@
-// Layered graph layout (Sugiyama method), independent of the drawing code.
-// Input: the levels from calculerNiveaux. Output: a position for every node
-// and, for every arrow, the list of points it must pass through.
+// Disposition du graphe par niveaux (méthode de Sugiyama), indépendante du code de dessin.
+// Entrée : les niveaux donnés par calculerNiveaux. Sortie : une position pour chaque nœud
+// et, pour chaque flèche, la liste des points par lesquels elle doit passer.
 
 export type Noeud = { nom: string; precedents: Set<string> };
 export type Position = { x: number; y: number };
@@ -9,7 +9,7 @@ const ECART_Y = 60;
 
 export type Disposition = {
     positions: Map<string, Position>;
-    chaines: string[][]; // each arrow = list of points (real nodes + hidden waypoints)
+    chaines: string[][]; // chaque flèche = liste de points (nœuds réels + points de passage cachés)
 };
 
 function ajouter(m: Map<string, string[]>, cle: string, val: string) {
@@ -18,8 +18,8 @@ function ajouter(m: Map<string, string[]>, cle: string, val: string) {
     else m.set(cle, [val]);
 }
 
-// Layered layout (Sugiyama): waypoints for long edges, barycenter ordering
-// to reduce crossings, then vertical alignment with neighbours.
+// Disposition par niveaux (Sugiyama) : points de passage pour les longs arcs, tri par barycentre
+// pour réduire les croisements, puis alignement vertical avec les voisins.
 export function disposer(niveaux: Iterable<Noeud>[], largeur: number, hauteur: number): Disposition {
     const niveauDe = new Map<string, number>();
     niveaux.forEach((niveau, i) => { for (const t of niveau) niveauDe.set(t.nom, i); });
@@ -29,7 +29,7 @@ export function disposer(niveaux: Iterable<Noeud>[], largeur: number, hauteur: n
     const succs = new Map<string, string[]>();
     const chaines: string[][] = [];
 
-    // 1. Split every edge that skips levels into a chain through hidden waypoints
+    // 1. Découpe chaque arc qui saute des niveaux en une chaîne passant par des points cachés
     for (const niveau of niveaux) {
         for (const t of niveau) {
             for (const p of t.precedents) {
@@ -52,7 +52,7 @@ export function disposer(niveaux: Iterable<Noeud>[], largeur: number, hauteur: n
         }
     }
 
-    // 2. Order nodes inside each column to minimise crossings
+    // 2. Ordonne les nœuds de chaque colonne pour réduire les croisements
     const rang = new Map<string, number>();
     const majRangs = () => couches.forEach(c => c.forEach((id, i) => rang.set(id, i)));
     majRangs();
@@ -83,7 +83,7 @@ export function disposer(niveaux: Iterable<Noeud>[], largeur: number, hauteur: n
         couche.forEach((id, i) => rang.set(id, i));
     };
 
-    // Swap neighbours in a column whenever it removes crossings
+    // Échange deux voisins d'une colonne chaque fois que cela supprime des croisements
     const transposer = (actuel: number): number => {
         let ameliore = true;
         while (ameliore) {
@@ -101,7 +101,7 @@ export function disposer(niveaux: Iterable<Noeud>[], largeur: number, hauteur: n
         return actuel;
     };
 
-    // Heuristics can get stuck: restart from several shuffled orders, keep the best
+    // Les heuristiques peuvent se bloquer : on repart de plusieurs ordres mélangés et on garde le meilleur
     let graine = 12345;
     const aleatoire = () => (graine = (graine * 1103515245 + 12345) % 2147483648) / 2147483648;
     const melanger = (c: string[]) => {
@@ -127,7 +127,7 @@ export function disposer(niveaux: Iterable<Noeud>[], largeur: number, hauteur: n
     couches.splice(0, couches.length, ...meilleur);
     majRangs();
 
-    // 3. Vertical positions: pull each node towards its neighbours, keeping order and spacing
+    // 3. Positions verticales : rapproche chaque nœud de ses voisins, en gardant l'ordre et l'espacement
     const y = new Map<string, number>();
     couches.forEach(c => c.forEach((id, i) => y.set(id, (i - (c.length - 1) / 2) * ECART_Y)));
     const voisins = (id: string) => [...(preds.get(id) ?? []), ...(succs.get(id) ?? [])];
@@ -148,7 +148,7 @@ export function disposer(niveaux: Iterable<Noeud>[], largeur: number, hauteur: n
         for (let i = couches.length - 1; i >= 0; i--) placer(couches[i]!);
     }
 
-    // 4. Fit into the canvas
+    // 4. Ajuste au canvas
     const ys = [...y.values()];
     const yMin = Math.min(...ys), yMax = Math.max(...ys);
     const dispo = hauteur - 2 * MARGE;
