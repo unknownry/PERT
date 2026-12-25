@@ -4,28 +4,41 @@ Ce rapport présente les **types de données essentiels** du projet et les **tro
 `calculerNiveaux`, `construireGrapheNonSimplifie` et `construireGraphePert`.
 Il présente aussi trois **fonctions secondaires** qui exploitent le graphe PERT : `calculerDates`, `cheminsCritiques` et `calculerRetard`.
 
-Les exemples d'exécution utilisent le jeu de test « maison » (`donnees-test.ts`, bouton **Test 1**).
+Les exemples d'exécution utilisent le jeu de test « maison » (`donnees/exemples.ts`, bouton **Test 1**).
 
 ---
 
 ## 1. Organisation des fichiers
 
+Les chemins sont donnés à partir de `src/`. Le dossier `methode/` suit les étapes de la méthode PERT et ne contient aucun code d'affichage.
+
 | Fichier | Rôle |
 |---|---|
-| `types.ts` | Types de données : `Tache`, `Noeud`, `Etape`, `Arc`, `GraphePert` |
-| `graphe.ts` | Construction des graphes : `calculerNiveaux`, `supprimerRedondances`, `construireGrapheNonSimplifie`, `construireGraphePert` |
-| `calculs.ts` | Dates et marges (`calculerDates`), chemins critiques, retard prévisionnel |
-| `disposition.ts` | Position des étapes à l'écran (méthode de Sugiyama) |
-| `dessin.ts` | Dessin des graphes sur le canvas |
-| `donnees-test.ts` | Jeux de test « maison » et « film » |
-| `main.ts` | Page web : formulaire, tableaux, retard |
+| `types.ts` | Types de données : `Noeud`, `Tache`, `Etape`, `Arc`, `GraphePert` |
+| `methode/etape1-niveaux.ts` | Niveaux de génération : `calculerNiveaux` |
+| `methode/etape2-graphe-non-simplifie.ts` | `construireGrapheNonSimplifie` |
+| `methode/etape3-graphe-pert.ts` | Fusion et numérotation des étapes : `construireGraphePert` |
+| `methode/etape4-dates-marges.ts` | Dates et marges : `calculerDates` |
+| `methode/etape5-chemins-critiques.ts` | `cheminsCritiques` |
+| `methode/redondances.ts` | Précédents inutiles : `supprimerRedondances` |
+| `methode/retard.ts` | Retard prévisionnel : `calculerRetard` |
+| `methode/arrondi.ts` | `arrondir` : évite les erreurs de calcul des nombres décimaux |
+| `dessin/disposition.ts` | Position des étapes à l'écran (méthode de Sugiyama) |
+| `dessin/dessin.ts` | Dessin des graphes sur le canvas |
+| `interface/formulaire.ts` | Saisie et vérification du tableau des tâches |
+| `interface/resultats.ts` | Niveaux de génération, tableau des dates, chemins critiques |
+| `interface/retard.ts` | Section « Retard prévisionnel » |
+| `donnees/exemples.ts` | Jeux de test « maison » et « film » |
+| `main.ts` | Point d'entrée : enchaîne les étapes |
 
 Le bouton **Calculer** enchaîne les étapes dans `calculerEtAfficher` (`main.ts`) :
 
 ```
-lireTaches  →  calculerNiveaux (détection de cycle)  →  supprimerRedondances
+lireTaches  →  calculerNiveaux (détection de cycle)  →  tableau des niveaux
             →  construireGrapheNonSimplifie  →  dessin (schéma seul)
-            →  construireGraphePert (appelle calculerDates)  →  dessin + tableau + chemins critiques
+            →  supprimerRedondances  →  construireGraphePert
+            →  calculerDates  →  dessin + tableau
+            →  cheminsCritiques
 ```
 
 ---
@@ -44,14 +57,12 @@ Toutes les fonctions générales (`calculerNiveaux`, `disposer`) travaillent sur
 ### `Tache`
 
 ```ts
-type Tache = {
-    nom: string;              // ex. "A"
+type Tache = Noeud & {
     duree: number;            // ex. 4
-    precedents: Set<string>;  // tâches qui doivent être finies avant, ex. {"A", "B"}
     Ttot?: number;            // T  : début au plus tôt
     Ttard?: number;           // T* : début au plus tard
     margeTotale?: number;     // MT = T* − T
-    margeLibre?: number;      // ML = t(v) − t(u) − durée
+    margeLibre?: number;      // ML = t(m) − t(n) − durée
 };
 ```
 
@@ -93,47 +104,47 @@ Un graphe complet : la liste des étapes et la liste des arcs.
 
 | Type | Fichier | Rôle |
 |---|---|---|
-| `Position` | `disposition.ts` | Coordonnées `{ x, y }` d'une étape sur le canvas |
-| `Disposition` | `disposition.ts` | Positions de toutes les étapes, et points de passage de chaque flèche |
-| `Retard` | `calculs.ts` | Résultat du calcul de retard prévisionnel (Δ, retard des suivantes, retard du projet) |
+| `Position` | `dessin/disposition.ts` | Coordonnées `{ x, y }` d'une étape sur le canvas |
+| `Disposition` | `dessin/disposition.ts` | Positions de toutes les étapes, et points de passage de chaque flèche |
+| `Retard` | `methode/retard.ts` | Résultat du calcul de retard prévisionnel (Δ, retard des suivantes, retard du projet) |
 
 ---
 
 ## 3. Fonctions essentielles
 
-### 3.1 `calculerNiveaux` (`graphe.ts`)
+### 3.1 `calculerNiveaux` (`methode/etape1-niveaux.ts`)
 
 ```ts
-function calculerNiveaux<T extends Noeud>(taches: Iterable<T>): Set<T>[]
+function calculerNiveaux<T extends Noeud>(noeuds: Iterable<T>): Set<T>[]
 ```
 
-**But.** Range les nœuds en **niveaux** (colonnes). Un nœud est placé dès que tous ses précédents sont déjà placés.
+**But.** Range les nœuds en **niveaux de génération**. C'est la méthode du cours : les tâches sans précédent forment C0, on les barre dans la colonne « Précédents », celles dont tous les précédents sont barrés forment C1, et ainsi de suite.
 Le résultat donne aussi un **ordre topologique** : en lisant les niveaux de gauche à droite, chaque nœud vient après ses précédents.
 
 **Exécution pas à pas.**
 
-1. `restantes` contient tous les nœuds, `placees` est vide.
+1. `restants` contient tous les nœuds, `barres` est vide.
 2. Tant qu'il reste des nœuds :
-   1. Former un nouveau `niveau` avec chaque nœud restant dont **tous** les précédents sont dans `placees`.
-   2. Si ce niveau est vide, aucun nœud ne peut avancer : les précédents forment une boucle. La fonction lève `Error("Cycle detected")`.
-   3. Ajouter le niveau au résultat, mettre ses nœuds dans `placees` et les retirer de `restantes`.
+   1. Former un nouveau `niveau` avec chaque nœud restant dont **tous** les précédents sont dans `barres`.
+   2. Si ce niveau est vide, aucun nœud ne peut avancer : les précédents forment une boucle. La fonction lève une erreur, affichée sous le formulaire.
+   3. Ajouter le niveau au résultat, mettre ses nœuds dans `barres` et les retirer de `restants`.
 3. Renvoyer la liste des niveaux.
 
-Les nœuds d'un même niveau sont ajoutés à `placees` **après** la formation du niveau. Deux nœuds liés entre eux ne peuvent donc pas se retrouver dans le même niveau.
+Les nœuds d'un même niveau sont ajoutés à `barres` **après** la formation du niveau. Deux nœuds liés entre eux ne peuvent donc pas se retrouver dans le même niveau.
 
 **Exemple (maison).**
 
 | Tour | Niveau formé | Raison |
 |---|---|---|
-| 1 | A, B | aucun précédent |
-| 2 | C, D, E | C et E dépendent de A, D de A et B |
-| 3 | F, H | F dépend de C, H de E |
-| 4 | G | dépend de D et F |
-| 5 | I | dépend de G |
-| 6 | J | dépend de H et I |
+| 1 | C0 = A, B | aucun précédent |
+| 2 | C1 = C, D, E | C et E dépendent de A, D de A et B |
+| 3 | C2 = F, H | F dépend de C, H de E |
+| 4 | C3 = G | dépend de D et F |
+| 5 | C4 = I | dépend de G |
+| 6 | C5 = J | dépend de H et I |
 
 **Où elle sert.**
-- Dans `calculerEtAfficher` : vérifier l'**absence de cycle** avant toute modification.
+- Dans `calculerEtAfficher` : afficher les niveaux et vérifier l'**absence de cycle**.
 - Dans `construireGraphePert` : **numéroter** les étapes niveau par niveau.
 - Dans `calculerDates` : parcourir les étapes dans l'**ordre topologique** (puis dans l'ordre inverse pour t\*).
 - Dans `dessinerGraphe` : donner les **colonnes** du dessin.
@@ -142,7 +153,7 @@ Grâce au paramètre générique `T extends Noeud`, la même fonction sert pour 
 
 ---
 
-### 3.2 `construireGrapheNonSimplifie` (`graphe.ts`)
+### 3.2 `construireGrapheNonSimplifie` (`methode/etape2-graphe-non-simplifie.ts`)
 
 ```ts
 function construireGrapheNonSimplifie(taches: Iterable<Tache>): GraphePert
@@ -182,13 +193,13 @@ d | dA,dB | fA,fB | dC,dD,dE | fC,fD,fE | dF,dH | fF,fH | dG | fG | dI | fI | dJ
 
 ---
 
-### 3.3 `construireGraphePert` (`graphe.ts`)
+### 3.3 `construireGraphePert` (`methode/etape3-graphe-pert.ts`)
 
 ```ts
 function construireGraphePert(taches: Iterable<Tache>): GraphePert
 ```
 
-**But.** Obtenir le **graphe PERT simplifié** : seulement les étapes nécessaires, numérotées de `1` (début) à `n` (fin), avec le moins possible de tâches fictives. Elle calcule aussi les **dates et les marges**.
+**But.** Obtenir le **graphe PERT simplifié** : seulement les étapes nécessaires, numérotées de `1` (début) à `n` (fin), en retirant les tâches fictives inutiles. Les dates sont calculées ensuite, par `calculerDates`.
 La fonction part du graphe non simplifié et **fusionne** des étapes chaque fois que cela ne change pas les antériorités.
 
 **Outil interne.**
@@ -208,8 +219,7 @@ La fonction part du graphe non simplifié et **fusionne** des étapes chaque foi
 
    Un arc fictif qui ne remplit aucune des deux conditions, ou dont la fusion est refusée, est **nécessaire** : il reste dans le graphe.
 4. **Numéroter.** Reconstruire les prédécesseurs de chaque étape restante, appeler `calculerNiveaux`, puis donner les numéros dans l'ordre des niveaux (début = 1, fin = dernier numéro).
-5. **Calculer les dates et les marges.** Appliquer `calculerDates` au graphe numéroté.
-6. **Renvoyer** les étapes (avec t et t\*) et les arcs **renommés avec les numéros**.
+5. **Renvoyer** les étapes et les arcs **renommés avec les numéros**.
 
 **Exemple (maison).** Les 22 étapes et 14 tâches fictives du graphe non simplifié deviennent **9 étapes** et **11 arcs**, dont **une seule tâche fictive** :
 
@@ -225,7 +235,7 @@ La fonction part du graphe non simplifié et **fusionne** des étapes chaque foi
 La tâche fictive 2 → 3 est nécessaire : D doit attendre **A et B**, alors que C et E n'attendent que A.
 L'étape 3 représente « A et B sont finies ». Elle ne peut pas être confondue avec l'étape 2, qui représente « A est finie ».
 
-**Dates et marges.** Avant de renvoyer le graphe, `construireGraphePert` lui applique `calculerDates`, qui remplit t et t\* de chaque étape, puis T, T\*, ML et MT de chaque tâche :
+**Dates et marges.** `main.ts` applique ensuite `calculerDates` au graphe, ce qui remplit t et t\* de chaque étape, puis T, T\*, ML et MT de chaque tâche :
 
 | Étape | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -238,7 +248,7 @@ Les étapes critiques (t = t\*) sont 1, 2, 5, 8 et 9. Elles forment le chemin cr
 
 ## 4. Fonctions secondaires
 
-Ces fonctions se trouvent dans `calculs.ts`. Elles ne construisent pas de graphe : elles **exploitent** le graphe PERT produit par `construireGraphePert`.
+Ces fonctions se trouvent dans `methode/etape4-dates-marges.ts`, `methode/etape5-chemins-critiques.ts` et `methode/retard.ts`. Elles ne construisent pas de graphe : elles **exploitent** le graphe PERT produit par `construireGraphePert`.
 
 ### 4.1 `calculerDates`
 
@@ -254,21 +264,21 @@ La fonction ne renvoie rien : elle **modifie** les objets `Etape` et `Tache` sur
 **Exécution pas à pas.**
 
 1. **Ordre de parcours.** `calculerNiveaux(evenements)` donne l'ordre topologique : chaque étape vient après ses prédécesseurs.
-2. **Dates au plus tôt t (aller).** Dans cet ordre, pour chaque étape v :
+2. **Dates au plus tôt t (aller).** Dans cet ordre, pour chaque étape m :
    - sans arc entrant (début) : `t = 0` ;
-   - sinon : `t(v) = max( t(u) + V(u,v) )` sur les arcs entrants u → v. On attend que **toutes** les tâches qui arrivent soient finies.
-3. **Fin du projet.** `tFinal` = la plus grande date t.
-4. **Dates au plus tard t\* (retour).** Dans l'ordre **inverse**, pour chaque étape u :
-   - sans arc sortant (fin) : `t* = tFinal` ;
-   - sinon : `t*(u) = min( t*(v) − V(u,v) )` sur les arcs sortants u → v. On part au plus tard de façon qu'**aucune** tâche suivante ne soit en retard.
-5. **Dates et marges des tâches.** Pour chaque arc réel X = u → v :
+   - sinon : `t(m) = max( t(n) + V(n,m) )` sur les arcs entrants n → m. On attend que **toutes** les tâches qui arrivent soient finies.
+3. **Fin du projet.** `finProjet` = la plus grande date t.
+4. **Dates au plus tard t\* (retour).** Dans l'ordre **inverse**, pour chaque étape n :
+   - sans arc sortant (fin) : `t* = finProjet` ;
+   - sinon : `t*(n) = min( t*(m) − V(n,m) )` sur les arcs sortants n → m. On part au plus tard de façon qu'**aucune** tâche suivante ne soit en retard.
+5. **Dates et marges des tâches.** Pour chaque arc réel X = n → m :
 
 | Valeur | Formule | Sens |
 |---|---|---|
-| T | t(u) | début au plus tôt |
-| T\* | t\*(v) − durée | début au plus tard |
+| T | t(n) | début au plus tôt |
+| T\* | t\*(m) − durée | début au plus tard |
 | MT | T\* − T | marge totale : retard possible sans retarder le projet |
-| ML | t(v) − t(u) − durée | marge libre : retard possible sans retarder la tâche suivante |
+| ML | t(m) − t(n) − durée | marge libre : retard possible sans retarder la tâche suivante |
 
 **Exemple (maison).**
 
@@ -300,11 +310,10 @@ Un chemin critique est une suite de tâches critiques (MT = 0) qui part du débu
 **Exécution pas à pas.**
 
 1. `critiques` = les tâches avec MT = 0.
-2. `fin` = la fin du projet, la plus grande valeur de `T + durée`.
-3. La fonction récursive `suivre(chemin)` regarde la dernière tâche X du chemin :
-   - si X finit à `fin`, le chemin est complet : il est ajouté à `chemins` ;
-   - pour **chaque** tâche critique Y qui a X comme précédent et qui commence à la fin de X (`T(Y) = T(X) + durée(X)`), elle appelle `suivre([...chemin, Y])`.
-4. `suivre([t])` est lancée pour chaque tâche critique **sans précédent**.
+2. La fonction récursive `suivre(chemin)` regarde la dernière tâche X du chemin :
+   - pour **chaque** tâche critique Y qui a X comme précédent et qui commence à la fin de X (`T(Y) = T(X) + durée(X)`), elle appelle `suivre([...chemin, Y])` ;
+   - s'il n'y en a aucune, X termine le projet : le chemin est complet et il est ajouté à `chemins`.
+3. `suivre([t])` est lancée pour chaque tâche critique **sans précédent**.
 
 Le chemin **accumule** les tâches à chaque appel. Quand plusieurs successeurs conviennent, le chemin est copié et chaque copie continue de son côté. La fonction peut donc renvoyer **plusieurs chemins**, qui ont tous la durée du projet.
 
@@ -315,7 +324,7 @@ Le chemin **accumule** les tâches à chaque appel. Quand plusieurs successeurs 
 | A | 4 | E commence à 4 |
 | A → E | 6 | H commence à 6 |
 | A → E → H | 16 | J commence à 16 |
-| A → E → H → J | 17 = fin | **chemin enregistré** |
+| A → E → H → J | 17 | aucune tâche ne suit : **chemin enregistré** |
 
 Résultat : **A → E → H → J** (durée 17).
 
@@ -338,14 +347,17 @@ La tâche commence à sa date au plus tôt T. Elle dure maintenant d′ au lieu 
 | `depassement` | Δ = d′ − d | allongement de la tâche |
 | `finPrevue` | T + d′ | nouvelle fin de la tâche |
 | `finAuPlusTard` | T\* + d | fin à ne pas dépasser pour ne pas retarder le projet |
-| `retardSuivantes` | max(0, Δ − ML) | décalage des tâches suivantes |
+| `debutSuivantes` | min T(Y) sur les tâches suivantes Y | début au plus tôt de la première tâche suivante |
+| `retardSuivantes` | max(0, T + d′ − min T(Y)) | décalage des tâches suivantes |
 | `retardProjet` | max(0, Δ − MT) | retard de la fin du projet |
 | `finProjet` | max(T + d) | fin du projet sans retard |
 
 Trois cas possibles :
-- **Δ ≤ ML** : la marge libre absorbe le retard, aucune autre tâche n'est touchée ;
-- **ML < Δ ≤ MT** : les tâches suivantes sont décalées de Δ − ML, mais la fin du projet ne bouge pas ;
+- **la tâche finit avant le début des suivantes** : aucune autre tâche n'est touchée ;
+- **elle finit après, mais Δ ≤ MT** : les tâches suivantes sont décalées, la fin du projet ne bouge pas ;
 - **Δ > MT** : tout le projet est en retard de Δ − MT.
+
+On n'utilise pas Δ − ML pour les tâches suivantes. La marge libre du cours se mesure jusqu'à l'étape où arrive la tâche. Quand seules des tâches fictives partent de cette étape, les tâches suivantes peuvent commencer plus tard qu'elle, et Δ − ML annoncerait un décalage qui n'existe pas.
 
 **Exemples (maison, fin du projet = 17).**
 
@@ -368,7 +380,7 @@ Trois cas possibles :
 | `GraphePert` | Étapes + arcs | idem |
 | `calculerNiveaux` | Niveaux, ordre topologique, détection de cycle | utilisée partout |
 | `construireGrapheNonSimplifie` | Graphe brut : 2 étapes par tâche, antériorités par des tâches fictives | schéma affiché, point de départ du graphe PERT |
-| `construireGraphePert` | Graphe simplifié et numéroté, minimum de tâches fictives | dates, marges, chemin critique |
-| `calculerDates` *(secondaire)* | t, t\* des étapes ; T, T\*, ML, MT des tâches | appelée par `construireGraphePert` |
+| `construireGraphePert` | Graphe simplifié et numéroté, sans tâche fictive inutile | dates, marges, chemin critique |
+| `calculerDates` *(secondaire)* | t, t\* des étapes ; T, T\*, ML, MT des tâches | appelée par `main.ts`, après `construireGraphePert` |
 | `cheminsCritiques` *(secondaire)* | Tous les chemins de tâches critiques | après `calculerDates` |
 | `calculerRetard` *(secondaire)* | Effet d'un allongement sur les tâches suivantes et sur le projet | formulaire « Retard prévisionnel » |

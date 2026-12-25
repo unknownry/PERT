@@ -1,5 +1,8 @@
-// Données de test : construction d'une maison  [nom, précédents, durée en jours]
-export const DONNEES_TEST: [string, string, number][] = [
+// Une ligne d'exemple : [nom, précédents, durée]
+export type LigneExemple = [string, string, number];
+
+// Test 1 : exemple de l'entrepôt du cours (bouton « maison »), durées en jours
+export const DONNEES_TEST: LigneExemple[] = [
     ["A", "", 4],      // Acceptation des plans
     ["B", "", 2],      // Préparation du terrain
     ["C", "A", 1],     // Commande des matériaux
@@ -12,8 +15,8 @@ export const DONNEES_TEST: [string, string, number][] = [
     ["J", "H, I", 1],  // Mise en place des portes et fenêtres
 ];
 
-// Données de test 2 : tournage d'un film  [nom, antériorités, durée]
-export const DONNEES_TEST_2: [string, string, number][] = [
+// Test 2 : tournage d'un film. Contient des précédents redondants (B dépend de A, F dépend de A et B...).
+export const DONNEES_TEST_2: LigneExemple[] = [
     ["A", "", 30],          // Écriture du scénario
     ["B", "A", 12],         // Choix et recrutement des comédiens
     ["C", "A", 8],          // Choix du lieu du tournage

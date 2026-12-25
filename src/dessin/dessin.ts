@@ -1,29 +1,35 @@
+// Dessin des graphes sur un canvas. Les positions viennent de disposition.ts.
+import { calculerNiveaux } from "../methode/etape1-niveaux.js";
+import type { GraphePert } from "../types.js";
 import { disposer, type Position } from "./disposition.js";
-import { calculerNiveaux } from "./graphe.js";
-import type { GraphePert } from "./types.js";
 
-const RAYON = 22;
-const ECART_X = 90;
+const LARGEUR_MIN = 800;
+const HAUTEUR_MIN = 400;
+const RAYON = 22;   // rayon du cercle d'une étape
+const ECART_X = 90; // distance horizontale minimale entre deux colonnes
 
-// avecDates = true : les dates du graphe doivent déjà être calculées (construireGraphePert le fait)
-// avecDates = false : schéma seul (sans t / t*, sans couleurs), comme pour le graphe non simplifié
+// avecDates = true  : graphe PERT, avec t, t* et le rouge pour les étapes critiques.
+//                     calculerDates doit avoir été appelée avant.
+// avecDates = false : graphe non simplifié, en noir, avec seulement le nom des étapes.
 export function dessinerGraphe(ctx: CanvasRenderingContext2D, graphe: GraphePert, avecDates = true) {
     const { evenements, arcs } = graphe;
     const niveaux = calculerNiveaux(evenements);
 
-    // Élargit le canvas pour que les colonnes ne soient pas serrées
-    ctx.canvas.width = Math.max(800, 80 + (niveaux.length - 1) * ECART_X);
-    const { width, height } = ctx.canvas;
-    const { positions, chaines } = disposer(niveaux, width, height);
+    // Le canvas s'agrandit avec le graphe : en largeur selon le nombre de niveaux,
+    // en hauteur selon la disposition. Changer sa taille efface aussi l'ancien dessin.
+    const largeur = Math.max(LARGEUR_MIN, 80 + (niveaux.length - 1) * ECART_X);
+    const { positions, chaines, hauteur } = disposer(niveaux, largeur, HAUTEUR_MIN);
+    ctx.canvas.width = largeur;
+    ctx.canvas.height = hauteur;
 
-    ctx.clearRect(0, 0, width, height);
-
+    // Les flèches d'abord, les étapes ensuite, pour que les cercles restent au-dessus.
+    // Chaque chaîne commence et finit par une vraie étape : ces deux noms retrouvent l'arc.
     const arcDe = new Map(arcs.map(a => [`${a.de}>${a.vers}`, a]));
     for (const chaine of chaines) {
         const arc = arcDe.get(`${chaine[0]}>${chaine[chaine.length - 1]}`)!;
         const points = chaine.map(id => positions.get(id)!);
         dessinerFleche(ctx, points, arc.tache === null, avecDates ? "#555" : "#000");
-        // Étiquette : « X(durée) » pour une tâche réelle, « 0 » pour une tâche fictive (durée 0)
+        // Étiquette au milieu du premier morceau de la flèche : A(5) pour une tâche réelle, 0 pour une fictive
         const [a, b] = [points[0]!, points[1]!];
         ctx.fillStyle = !avecDates ? "#000" : arc.tache ? "#b3261e" : "#555";
         ctx.textAlign = "center";
@@ -41,9 +47,9 @@ export function dessinerGraphe(ctx: CanvasRenderingContext2D, graphe: GraphePert
     }
 }
 
-// Cercle d'étape :  en haut à gauche = t   |   en haut à droite = t*
-//                 ─────────────────────────────────
-//                            en bas = numéro
+// Étape du graphe PERT :   t  |  t*
+//                         ─────────
+//                           numéro
 // Une étape critique (t = t*) est dessinée en rouge au lieu de bleu.
 function dessinerEtape(ctx: CanvasRenderingContext2D, { x, y }: Position, numero: string, t: number, tEtoile: number) {
     const critique = t === tEtoile;
@@ -93,7 +99,8 @@ function dessinerEtapeSimple(ctx: CanvasRenderingContext2D, { x, y }: Position, 
     ctx.fillText(nom, x, y);
 }
 
-// Ligne passant par les points donnés, avec une pointe de flèche au bout ; en pointillés pour les tâches fictives
+// Flèche qui passe par les points donnés ; en pointillés pour une tâche fictive.
+// Elle part du bord du premier cercle et s'arrête au bord du dernier, pas à leur centre.
 function dessinerFleche(ctx: CanvasRenderingContext2D, points: Position[], fictive: boolean, couleur = "#555") {
     if (points.length < 2) return;
     const [a, a2] = [points[0]!, points[1]!];
@@ -113,6 +120,7 @@ function dessinerFleche(ctx: CanvasRenderingContext2D, points: Position[], ficti
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Pointe : un triangle, de 0,4 radian de chaque côté de la direction d'arrivée
     const taille = 10;
     ctx.beginPath();
     ctx.moveTo(x2, y2);

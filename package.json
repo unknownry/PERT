@@ -1,15 +1,14 @@
 {
   "name": "optim",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Planification de projet par la méthode PERT",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc",
+    "watch": "tsc --watch"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "devDependencies": {
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"

@@ -129,7 +129,7 @@ h2 {
     box-shadow: 0 0 0 3px rgb(51 103 214 / .15);
 }
 
-/* bouton ✕ créé par types.ts */
+/* bouton ✕ créé par formulaire.ts */
 #saisie-taches button {
     width: 30px; height: 30px;
     border: 0;
@@ -193,6 +193,36 @@ button:focus-visible {
     min-width: 0;
 }
 #resultats[hidden] { display: none; }
+
+/* Niveaux de génération */
+#liste-niveaux {
+    margin: 0 0 14px;
+    font-family: var(--chiffres);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: pre-wrap;
+}
+#table-niveaux {
+    border-collapse: collapse;
+    font-family: var(--chiffres);
+    font-size: 14px;
+}
+#table-niveaux th {
+    padding: 0 14px 8px;
+    border-bottom: 2px solid var(--encre);
+    font-family: var(--texte);
+    font-size: 12px;
+    text-align: center;
+}
+#table-niveaux td {
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--trame);
+    text-align: center;
+    white-space: nowrap;
+}
+#table-niveaux td:first-child { font-weight: 600; }
+#table-niveaux s { color: var(--rouge); }
+#table-niveaux td.placee { background: #e8f0fe; font-weight: 600; }
 
 /* Précédents redondants retirés */
 .note {

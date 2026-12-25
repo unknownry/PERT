@@ -49,7 +49,15 @@
         </section>
 
         <section id="resultats" hidden>
-            <p id="redondances" class="note"></p>
+            <section class="panneau" aria-labelledby="titre-niveaux">
+                <h2 id="titre-niveaux">Niveaux de génération</h2>
+                <p id="liste-niveaux"></p>
+                <div class="defilement">
+                    <table id="table-niveaux"></table>
+                </div>
+                <p class="legende">Chaque colonne est un tour : les précédents déjà placés sont barrés. La case colorée indique le niveau de la tâche.</p>
+            </section>
+
             <figure class="feuille">
                 <div class="papier">
                     <canvas id="graphe-non-simplifie" width="800" height="400"></canvas>
@@ -61,6 +69,7 @@
                 </figcaption>
             </figure>
 
+            <p id="redondances" class="note"></p>
             <figure class="feuille">
                 <div class="papier">
                     <canvas id="graphe-pert" width="800" height="400"></canvas>
