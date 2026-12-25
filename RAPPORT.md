@@ -25,7 +25,7 @@ Le bouton **Calculer** enchaîne les étapes dans `calculerEtAfficher` (`main.ts
 ```
 lireTaches  →  calculerNiveaux (détection de cycle)  →  supprimerRedondances
             →  construireGrapheNonSimplifie  →  dessin (schéma seul)
-            →  construireGraphePert          →  calculerDates  →  dessin + tableau + chemins critiques
+            →  construireGraphePert (appelle calculerDates)  →  dessin + tableau + chemins critiques
 ```
 
 ---
@@ -188,21 +188,19 @@ d | dA,dB | fA,fB | dC,dD,dE | fC,fD,fE | dF,dH | fF,fH | dG | fG | dI | fI | dJ
 function construireGraphePert(taches: Iterable<Tache>): GraphePert
 ```
 
-**But.** Obtenir le **graphe PERT simplifié** : seulement les étapes nécessaires, numérotées de `1` (début) à `n` (fin), avec le moins possible de tâches fictives.
+**But.** Obtenir le **graphe PERT simplifié** : seulement les étapes nécessaires, numérotées de `1` (début) à `n` (fin), avec le moins possible de tâches fictives. Elle calcule aussi les **dates et les marges**.
 La fonction part du graphe non simplifié et **fusionne** des étapes chaque fois que cela ne change pas les antériorités.
 
-**Outils internes.**
+**Outil interne.**
 
 | Fonction | Rôle |
 |---|---|
-| `renommer(arc, ancien, nouveau)` | Renvoie une copie de l'arc où l'étape `ancien` est remplacée par `nouveau` |
-| `fusionPossible(ancien, nouveau)` | Simule la fusion et la **refuse** si deux tâches réelles relieraient la même paire d'étapes, ou si une tâche réelle formerait une boucle |
-| `fusionner(ancien, nouveau)` | Applique la fusion : renomme partout, supprime les boucles et les arcs en double (un arc réel l'emporte sur un arc fictif), retire `ancien` |
+| `fusionner(ancien, nouveau)` | Renomme `ancien` en `nouveau` partout, supprime les boucles et les arcs en double (un arc réel l'emporte sur un arc fictif), retire `ancien` et renvoie `true`. **Refuse** la fusion (renvoie `false` sans rien changer) si deux tâches réelles relieraient la même paire d'étapes, ou si une tâche réelle formerait une boucle |
 
 **Exécution pas à pas.**
 
 1. **Départ.** Construire le graphe non simplifié et copier ses étapes (`noeuds`) et ses arcs.
-2. **Regrouper les étapes équivalentes.** Pour chaque étape atteinte **uniquement** par des arcs fictifs, former une clé avec la liste triée de ses prédécesseurs. Deux étapes qui ont la même clé ont exactement les mêmes antériorités : on les fusionne si `fusionPossible` l'accepte.
+2. **Regrouper les étapes équivalentes.** Pour chaque étape atteinte **uniquement** par des arcs fictifs, former une clé avec la liste triée de ses prédécesseurs. Deux étapes qui ont la même clé ont exactement les mêmes antériorités : on les fusionne si `fusionner` l'accepte.
 3. **Retirer les tâches fictives inutiles.** Répéter jusqu'à ce que rien ne change. Pour chaque arc fictif `u - - ▶ v` :
    - si c'est le **seul arc qui sort de u**, fusionner u dans v ;
    - sinon, si c'est le **seul arc qui entre dans v**, fusionner v dans u ;
@@ -210,7 +208,8 @@ La fonction part du graphe non simplifié et **fusionne** des étapes chaque foi
 
    Un arc fictif qui ne remplit aucune des deux conditions, ou dont la fusion est refusée, est **nécessaire** : il reste dans le graphe.
 4. **Numéroter.** Reconstruire les prédécesseurs de chaque étape restante, appeler `calculerNiveaux`, puis donner les numéros dans l'ordre des niveaux (début = 1, fin = dernier numéro).
-5. **Renvoyer** les étapes et les arcs **renommés avec les numéros**.
+5. **Calculer les dates et les marges.** Appliquer `calculerDates` au graphe numéroté.
+6. **Renvoyer** les étapes (avec t et t\*) et les arcs **renommés avec les numéros**.
 
 **Exemple (maison).** Les 22 étapes et 14 tâches fictives du graphe non simplifié deviennent **9 étapes** et **11 arcs**, dont **une seule tâche fictive** :
 
@@ -226,7 +225,7 @@ La fonction part du graphe non simplifié et **fusionne** des étapes chaque foi
 La tâche fictive 2 → 3 est nécessaire : D doit attendre **A et B**, alors que C et E n'attendent que A.
 L'étape 3 représente « A et B sont finies ». Elle ne peut pas être confondue avec l'étape 2, qui représente « A est finie ».
 
-**Suite du calcul.** `calculerDates` est ensuite appliquée à ce graphe. Elle remplit t et t\* de chaque étape, puis T, T\*, ML et MT de chaque tâche :
+**Dates et marges.** Avant de renvoyer le graphe, `construireGraphePert` lui applique `calculerDates`, qui remplit t et t\* de chaque étape, puis T, T\*, ML et MT de chaque tâche :
 
 | Étape | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -370,6 +369,6 @@ Trois cas possibles :
 | `calculerNiveaux` | Niveaux, ordre topologique, détection de cycle | utilisée partout |
 | `construireGrapheNonSimplifie` | Graphe brut : 2 étapes par tâche, antériorités par des tâches fictives | schéma affiché, point de départ du graphe PERT |
 | `construireGraphePert` | Graphe simplifié et numéroté, minimum de tâches fictives | dates, marges, chemin critique |
-| `calculerDates` *(secondaire)* | t, t\* des étapes ; T, T\*, ML, MT des tâches | appliquée au graphe PERT |
+| `calculerDates` *(secondaire)* | t, t\* des étapes ; T, T\*, ML, MT des tâches | appelée par `construireGraphePert` |
 | `cheminsCritiques` *(secondaire)* | Tous les chemins de tâches critiques | après `calculerDates` |
 | `calculerRetard` *(secondaire)* | Effet d'un allongement sur les tâches suivantes et sur le projet | formulaire « Retard prévisionnel » |

@@ -1,3 +1,4 @@
+import { calculerDates } from "./calculs.js";
 import type { Arc, GraphePert, Noeud, Tache } from "./types.js";
 
 export function calculerNiveaux<T extends Noeud>(taches: Iterable<T>): Set<T>[] {
@@ -29,36 +30,23 @@ export function calculerNiveaux<T extends Noeud>(taches: Iterable<T>): Set<T>[] 
 // Renvoie ce qui a été retiré, par ex. ["B pour A"]. Les tâches ne doivent pas former de cycle.
 export function supprimerRedondances(taches: Iterable<Tache>): string[] {
     const liste = [...taches];
-    const directs = precedentsDirects(liste); // calculé d'abord sur les liens d'origine
+
+    // Tous les ancêtres de chaque tâche. Dans l'ordre des niveaux, ceux des précédents sont déjà connus.
+    const ancetres = new Map<string, Set<string>>();
+    for (const niveau of calculerNiveaux(liste)) for (const t of niveau) {
+        ancetres.set(t.nom, new Set([...t.precedents].flatMap(p => [p, ...ancetres.get(p)!])));
+    }
+
     const retires: string[] = [];
     for (const t of liste) {
-        const garder = directs.get(t.nom)!;
-        for (const p of t.precedents) if (!garder.has(p)) retires.push(`${p} pour ${t.nom}`);
-        t.precedents = garder;
+        const precs = [...t.precedents];
+        const redondants = precs.filter(p => precs.some(q => ancetres.get(q)!.has(p)));
+        for (const p of redondants) {
+            t.precedents.delete(p);
+            retires.push(`${p} pour ${t.nom}`);
+        }
     }
     return retires;
-}
-
-function precedentsDirects(taches: Iterable<Tache>): Map<string, Set<string>> {
-    const parNom = new Map([...taches].map(t => [t.nom, t]));
-    const ancetres = new Map<string, Set<string>>();
-    const ancetresDe = (nom: string): Set<string> => {
-        let res = ancetres.get(nom);
-        if (res) return res;
-        res = new Set();
-        ancetres.set(nom, res);
-        for (const p of parNom.get(nom)?.precedents ?? []) {
-            res.add(p);
-            for (const a of ancetresDe(p)) res.add(a);
-        }
-        return res;
-    };
-    const directs = new Map<string, Set<string>>();
-    for (const t of parNom.values()) {
-        const precs = [...t.precedents];
-        directs.set(t.nom, new Set(precs.filter(p => !precs.some(q => q !== p && ancetresDe(q).has(p)))));
-    }
-    return directs;
 }
 
 export function construireGrapheNonSimplifie(taches: Iterable<Tache>): GraphePert {
@@ -96,44 +84,27 @@ export function construireGrapheNonSimplifie(taches: Iterable<Tache>): GraphePer
 //     (u fusionne dans v) ou le seul arc qui entre dans v (v fusionne dans u),
 //     sauf si deux tâches réelles relieraient alors la même paire d'étapes
 //     (cette tâche fictive est nécessaire et elle est gardée).
+// Calcule aussi les dates et les marges : t, t* des étapes ; T, T*, MT, ML des tâches (modifiées sur place).
 export function construireGraphePert(taches: Iterable<Tache>): GraphePert {
     const depart = construireGrapheNonSimplifie(taches);
     const noeuds = new Set(depart.evenements.map(e => e.nom));
     let arcs = [...depart.arcs];
 
-    const renommer = (a: Arc, ancien: string, nouveau: string): Arc => ({
-        de: a.de === ancien ? nouveau : a.de,
-        vers: a.vers === ancien ? nouveau : a.vers,
-        tache: a.tache,
-    });
-
-    // La fusion est refusée si elle mettait deux tâches réelles entre les mêmes étapes
-    const fusionPossible = (ancien: string, nouveau: string): boolean => {
-        const vues = new Set<string>();
+    // Remplace `ancien` par `nouveau` partout, sans les boucles ni les arcs en double (une tâche réelle l'emporte sur une fictive).
+    // Renvoie false sans rien changer si deux tâches réelles relieraient les mêmes étapes, ou si une tâche réelle formerait une boucle.
+    const fusionner = (ancien: string, nouveau: string): boolean => {
+        const renommer = (nom: string) => nom === ancien ? nouveau : nom;
+        const resultat = new Map<string, Arc>();
         for (const a of arcs) {
-            if (!a.tache) continue;
-            const b = renommer(a, ancien, nouveau);
+            const b: Arc = { de: renommer(a.de), vers: renommer(a.vers), tache: a.tache };
             const cle = `${b.de}>${b.vers}`;
-            if (b.de === b.vers || vues.has(cle)) return false;
-            vues.add(cle);
+            const boucle = b.de === b.vers;
+            if (b.tache && (boucle || resultat.get(cle)?.tache)) return false;
+            if (!boucle && (b.tache || !resultat.has(cle))) resultat.set(cle, b);
         }
-        return true;
-    };
-
-    // Remplace `ancien` par `nouveau` partout ; supprime les boucles et les arcs en double (une tâche réelle l'emporte sur une fictive)
-    const fusionner = (ancien: string, nouveau: string) => {
-        const resultat: Arc[] = [];
-        const index = new Map<string, number>();
-        for (const a of arcs) {
-            const b = renommer(a, ancien, nouveau);
-            if (b.de === b.vers) continue;
-            const cle = `${b.de}>${b.vers}`;
-            const i = index.get(cle);
-            if (i === undefined) { index.set(cle, resultat.length); resultat.push(b); }
-            else if (b.tache) resultat[i] = b;
-        }
-        arcs = resultat;
+        arcs = [...resultat.values()];
         noeuds.delete(ancien);
+        return true;
     };
 
     // 1. Les événements qui ont les mêmes prédécesseurs (atteints seulement par des tâches fictives) forment une seule étape
@@ -144,7 +115,7 @@ export function construireGraphePert(taches: Iterable<Tache>): GraphePert {
         const cle = entrants.map(a => a.de).sort().join(",");
         const existant = parPredecesseurs.get(cle);
         if (existant === undefined) parPredecesseurs.set(cle, n);
-        else if (fusionPossible(n, existant)) fusionner(n, existant);
+        else fusionner(n, existant);
     }
 
     // 2. Retire les tâches fictives qui ne sont pas nécessaires
@@ -155,22 +126,25 @@ export function construireGraphePert(taches: Iterable<Tache>): GraphePert {
             if (a.tache) continue;
             const sortants = arcs.filter(b => b.de === a.de).length;
             const entrants = arcs.filter(b => b.vers === a.vers).length;
-            if (sortants === 1 && fusionPossible(a.de, a.vers)) { fusionner(a.de, a.vers); change = true; break; }
-            if (entrants === 1 && fusionPossible(a.vers, a.de)) { fusionner(a.vers, a.de); change = true; break; }
+            if (sortants === 1 && fusionner(a.de, a.vers)) { change = true; break; }
+            if (entrants === 1 && fusionner(a.vers, a.de)) { change = true; break; }
         }
     }
 
     // 3. Numérote les étapes niveau par niveau : début = 1, fin = dernier numéro
-    const precedents = new Map<string, Set<string>>([...noeuds].map(n => [n, new Set<string>()]));
-    for (const a of arcs) precedents.get(a.vers)!.add(a.de);
-    const niveaux = calculerNiveaux([...precedents].map(([nom, precs]) => ({ nom, precedents: precs })));
-    const numero = new Map<string, string>();
-    for (const niveau of niveaux) for (const e of niveau) numero.set(e.nom, String(numero.size + 1));
-
-    const arcsNumerotes = arcs.map(a => ({ de: numero.get(a.de)!, vers: numero.get(a.vers)!, tache: a.tache }));
-    const evenements = [...precedents].map(([nom, precs]) => ({
-        nom: numero.get(nom)!,
-        precedents: new Set([...precs].map(p => numero.get(p)!)),
+    const etapes = [...noeuds].map(nom => ({
+        nom,
+        precedents: new Set(arcs.filter(a => a.vers === nom).map(a => a.de)),
     }));
-    return { evenements, arcs: arcsNumerotes };
+    const numeros = new Map<string, string>();
+    for (const niveau of calculerNiveaux(etapes)) for (const e of niveau) numeros.set(e.nom, String(numeros.size + 1));
+
+    const numero = (nom: string) => numeros.get(nom)!;
+    const evenements = etapes.map(e => ({ nom: numero(e.nom), precedents: new Set([...e.precedents].map(numero)) }));
+    const arcsNumerotes = arcs.map(a => ({ de: numero(a.de), vers: numero(a.vers), tache: a.tache }));
+
+    // 4. Dates et marges des étapes et des tâches
+    const graphe: GraphePert = { evenements, arcs: arcsNumerotes };
+    calculerDates(graphe);
+    return graphe;
 }

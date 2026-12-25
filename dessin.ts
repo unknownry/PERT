@@ -1,15 +1,14 @@
 import { disposer, type Position } from "./disposition.js";
-import { calculerDates } from "./calculs.js";
 import { calculerNiveaux } from "./graphe.js";
 import type { GraphePert } from "./types.js";
 
 const RAYON = 22;
 const ECART_X = 90;
 
+// avecDates = true : les dates du graphe doivent déjà être calculées (construireGraphePert le fait)
 // avecDates = false : schéma seul (sans t / t*, sans couleurs), comme pour le graphe non simplifié
 export function dessinerGraphe(ctx: CanvasRenderingContext2D, graphe: GraphePert, avecDates = true) {
     const { evenements, arcs } = graphe;
-    if (avecDates) calculerDates(graphe);
     const niveaux = calculerNiveaux(evenements);
 
     // Élargit le canvas pour que les colonnes ne soient pas serrées

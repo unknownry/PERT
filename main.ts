@@ -65,7 +65,8 @@ function calculerEtAfficher(taches: Set<Tache>) {
         ? `Précédents redondants retirés avant le dessin : ${retires.join(", ")}.`
         : "";
     dessinerGraphe(ctxNonSimplifie, construireGrapheNonSimplifie(taches), false); // schéma seul, sans dates
-    dessinerGraphe(ctxPert, construireGraphePert(taches)); // calcule aussi T, T*, ML, MT des tâches
+    const graphePert = construireGraphePert(taches); // calcule aussi T, T*, ML, MT des tâches
+    dessinerGraphe(ctxPert, graphePert);
     remplirTableau(document.querySelector<HTMLTableSectionElement>("#table-taches tbody")!, taches);
     afficherCheminsCritiques(document.querySelector<HTMLUListElement>("#chemins-critiques")!, taches);
     preparerRetard(taches);
