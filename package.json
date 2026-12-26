@@ -6,11 +6,33 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "watch": "tsc --watch"
+    "watch": "tsc --watch",
+    "app": "tsc && electron .",
+    "exe": "tsc && electron-builder --win portable --x64"
   },
   "license": "ISC",
   "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"
+  },
+  "main": "electron-main.js",
+  "build": {
+    "appId": "com.unknownry.pert",
+    "productName": "PERT",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron-main.js",
+      "index.html",
+      "style.css",
+      "dist/**/*",
+      "!**/*.map"
+    ],
+    "portable": {
+      "artifactName": "PERT.exe"
+    }
   }
 }

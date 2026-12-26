@@ -1,6 +1,6 @@
 # Planification PERT
 
-Page web qui applique la méthode PERT à un projet : graphe non simplifié, graphe PERT, dates au plus tôt et au plus tard, marges et chemins critiques.
+Application (page web ou programme Windows) qui applique la méthode PERT à un projet : graphe non simplifié, graphe PERT, dates au plus tôt et au plus tard, marges et chemins critiques.
 
 ## Lancer le projet
 
@@ -8,6 +8,11 @@ Il faut [Node.js](https://nodejs.org).
 
 ```
 npm install
+```
+
+### Dans le navigateur
+
+```
 npm run build
 ```
 
@@ -21,11 +26,28 @@ puis aller sur `http://localhost:8000`. Ouvrir `index.html` par un double-clic n
 
 Pendant le développement, `npm run watch` recompile à chaque modification.
 
+### En application de bureau
+
+```
+npm run app
+```
+
+compile le projet et l'ouvre dans une fenêtre Electron, sans serveur local.
+
+### Créer l'exécutable Windows
+
+```
+npm run exe
+```
+
+produit `release/PERT.exe`, un exécutable portable (64 bits) qui se lance sans installation ni Node.js. Le dossier `release/` est entièrement généré : on peut le supprimer et le recréer avec cette commande.
+
 ## Structure
 
 ```
 index.html, style.css        la page
-docs/RAPPORT.md              explication détaillée du code
+electron-main.js             fenêtre de l'application de bureau
+build/icon.png               icône de l'exécutable
 src/
   main.ts                    enchaîne les étapes
   types.ts                   Tache, Etape, Arc, GraphePert
