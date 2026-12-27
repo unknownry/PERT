@@ -40,7 +40,15 @@ compile le projet et l'ouvre dans une fenêtre Electron, sans serveur local.
 npm run exe
 ```
 
-produit `release/PERT.exe`, un exécutable portable (64 bits) qui se lance sans installation ni Node.js. Le dossier `release/` est entièrement généré : on peut le supprimer et le recréer avec cette commande.
+produit `release/PERT.exe`, un exécutable portable (64 bits) qui se lance sans installation ni Node.js.
+
+### Vérifier les calculs
+
+```
+npx tsx verification.ts
+```
+
+compare le programme à un second calcul indépendant sur 4 000 projets tirés au hasard.
 
 ## Structure
 
@@ -48,6 +56,7 @@ produit `release/PERT.exe`, un exécutable portable (64 bits) qui se lance sans 
 index.html, style.css        la page
 electron-main.js             fenêtre de l'application de bureau
 build/icon.png               icône de l'exécutable
+verification.ts              tests sur des projets au hasard
 src/
   main.ts                    enchaîne les étapes
   types.ts                   Tache, Etape, Arc, GraphePert
@@ -64,3 +73,15 @@ src/
   interface/                 formulaire.ts, resultats.ts, retard.ts
   donnees/exemples.ts        les deux jeux de test
 ```
+
+## Fichiers générés
+
+Ces dossiers sont créés automatiquement. Ils ne font pas partie du code écrit pour le projet, ne sont pas sur GitHub, et peuvent être supprimés sans risque :
+
+| Dossier | Contenu | Pour le recréer |
+|---|---|---|
+| `node_modules/` | outils téléchargés (TypeScript, Electron...) | `npm install` |
+| `dist/` | JavaScript compilé à partir de `src/` | `npm run build` |
+| `release/` | exécutable Windows | `npm run exe` |
+
+`package-lock.json` est aussi généré, mais il faut le garder : il fixe les versions exactes des outils.
