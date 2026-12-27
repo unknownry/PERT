@@ -34,6 +34,22 @@ npm run app
 
 compile le projet et l'ouvre dans une fenêtre Electron, sans serveur local.
 
+### Dans le terminal
+
+```
+npm run cli -- projet.txt
+```
+
+affiche les niveaux, les étapes, les flèches, les dates, les marges et les chemins critiques. Le fichier contient une tâche par ligne, `nom | durée | précédents` :
+
+```
+A | 6 |
+B | 5 |
+F | 6 | A, B
+```
+
+`npm run cli -- --test 1` (ou `2`) lance un des deux exemples.
+
 ### Créer l'exécutable Windows
 
 ```
@@ -56,6 +72,7 @@ compare le programme à un second calcul indépendant sur 4 000 projets tirés a
 index.html, style.css        la page
 electron-main.js             fenêtre de l'application de bureau
 build/icon.png               icône de l'exécutable
+cli.ts                       version terminal
 verification.ts              tests sur des projets au hasard
 src/
   main.ts                    enchaîne les étapes

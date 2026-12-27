@@ -8,7 +8,8 @@
     "build": "tsc",
     "watch": "tsc --watch",
     "app": "tsc && electron .",
-    "exe": "tsc && electron-builder --win portable --x64"
+    "exe": "tsc && electron-builder --win portable --x64",
+    "cli": "tsx cli.ts"
   },
   "license": "ISC",
   "devDependencies": {
